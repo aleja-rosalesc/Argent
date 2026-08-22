@@ -230,6 +230,14 @@
 
   .empty-hint { display: none; font-size: 13.5px; color: var(--ink-muted); padding: 10px 2px; }
 
+  .notify-btn {
+    display: block; width: 100%; text-align: left; margin-bottom: 12px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent);
+    border-radius: 9px; padding: 9px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .notify-btn:hover { filter: brightness(1.05); }
+  .cal-btn { font-size: 13px; }
+
   /* ---- Motion (respects prefers-reduced-motion) ---- */
   @media (prefers-reduced-motion: no-preference) {
     .card, .kpi-card, .category-card, .tx-card, .pay-card, .qn-compare-col, .note-card, .alert-row, .credito-card, .calc-btn {
@@ -410,7 +418,7 @@
   .ev-list { display: flex; flex-direction: column; gap: 8px; }
   .ev-list:empty { display: none; }
   .ev-list:empty + .empty-hint { display: block; }
-  .ev-row { display: grid; grid-template-columns: 108px 1fr 28px; gap: 12px; align-items: start; padding: 10px 6px; border-radius: 8px; background: var(--bg); }
+  .ev-row { display: grid; grid-template-columns: 108px 1fr 30px; gap: 12px; align-items: start; padding: 10px 6px; border-radius: 8px; background: var(--bg); }
   .ev-date { border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 5px 7px; font-family: var(--font-mono); font-size: 12.5px; align-self: center; }
   .ev-title { font-weight: 600; font-size: 13.5px; outline: none; border-radius: 4px; padding: 2px 3px; }
   .ev-note { font-size: 12.5px; color: var(--ink-muted); outline: none; border-radius: 4px; padding: 2px 3px; margin-top: 2px; min-height: 1.4em; }
@@ -613,6 +621,7 @@
           </div>
           <span class="hint">Vencidos y próximos a vencer (5 días)</span>
         </div>
+        <button type="button" id="notifyBtn" class="notify-btn" hidden>🔔 Avisarme con una notificación al abrir la app</button>
         <div class="alerts-list" id="alertsList"></div>
         <p class="empty-hint">No tienes pagos vencidos ni próximos a vencer. Todo al día.</p>
       </div>
@@ -1006,6 +1015,7 @@
         '<input type="date" class="pay-date">' +
         '<span class="pay-status"></span>' +
         recurControlsHTML() +
+        '<button type="button" class="icon-btn cal-btn" title="Agregar al calendario">&#128197;</button>' +
         '<button type="button" class="icon-btn danger pay-remove" aria-label="Eliminar pago">&times;</button>' +
       '</div>';
     card.querySelector('.pay-name').textContent = name;
@@ -1022,7 +1032,10 @@
       '<input type="date" class="ev-date">' +
       '<div><span class="ev-title" contenteditable="true"></span>' +
       '<div class="ev-note" contenteditable="true"></div></div>' +
-      '<button type="button" class="ev-remove" aria-label="Eliminar recordatorio">&times;</button>';
+      '<span style="display:flex;flex-direction:column;gap:4px;">' +
+        '<button type="button" class="icon-btn cal-btn" title="Agregar al calendario">&#128197;</button>' +
+        '<button type="button" class="ev-remove" aria-label="Eliminar recordatorio">&times;</button>' +
+      '</span>';
     row.querySelector('.ev-date').value = fecha;
     row.querySelector('.ev-title').textContent = title;
     row.querySelector('.ev-note').textContent = note || '';
@@ -1400,6 +1413,7 @@
         alertsList.appendChild(alertRow);
       });
     document.getElementById('kpiAlertas').textContent = String(alertCount);
+    notifyIfNeeded(alertCount);
     saveState();
   }
 
@@ -1544,6 +1558,87 @@
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   }
+
+  /* ---------------- Calendario: exportar un pago o recordatorio como .ics ---------------- */
+  function downloadICS(title, dateISO, notes) {
+    if (!dateISO) return;
+    var dt = dateISO.replace(/-/g, '');
+    var stamp = todayISO().replace(/-/g, '') + 'T090000Z';
+    var esc = function (s) { return (s || '').replace(/[\r\n]+/g, ' ').replace(/,/g, '\\,'); };
+    var ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Argent//ES\r\nBEGIN:VEVENT\r\n' +
+      'UID:' + Date.now() + '-argent@local\r\nDTSTAMP:' + stamp + '\r\nDTSTART;VALUE=DATE:' + dt +
+      '\r\nSUMMARY:' + esc(title) + '\r\nDESCRIPTION:' + esc(notes) + '\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+    var blob = new Blob([ics], { type: 'text/calendar' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = (title || 'evento').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.ics';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  payList.addEventListener('click', function (e) {
+    if (e.target.closest('.cal-btn')) {
+      var card = e.target.closest('.pay-card');
+      downloadICS(card.querySelector('.pay-name').textContent.trim(), card.querySelector('.pay-date').value, card.querySelector('.pay-note').textContent.trim());
+    }
+  });
+  evList.addEventListener('click', function (e) {
+    if (e.target.closest('.cal-btn')) {
+      var row = e.target.closest('.ev-row');
+      downloadICS(row.querySelector('.ev-title').textContent.trim(), row.querySelector('.ev-date').value, row.querySelector('.ev-note').textContent.trim());
+    }
+  });
+
+  /* ---------------- Notificaciones: alerta al abrir la app si hay pagos vencidos/por vencer ---------------- */
+  var notifyBtn = document.getElementById('notifyBtn');
+  if ('Notification' in window && Notification.permission === 'default') {
+    notifyBtn.hidden = false;
+    notifyBtn.addEventListener('click', function () {
+      Notification.requestPermission().then(function () { notifyBtn.hidden = true; });
+    });
+  }
+  function notifyIfNeeded(alertCount) {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || alertCount <= 0) return;
+    var today = todayISO();
+    if (localStorage.getItem('argent-last-notify') === today) return;
+    try {
+      new Notification('Argent', { body: alertCount + ' pago(s) vencido(s) o por vencer.', icon: 'icon-192.png' });
+      localStorage.setItem('argent-last-notify', today);
+    } catch (e) {}
+  }
+
+  /* ---------------- Atajos y "compartir hacia Argent" (manifest shortcuts / share_target) ---------------- */
+  (function handleLaunchParams() {
+    var params = new URLSearchParams(window.location.search);
+    var action = params.get('action');
+    var sharedTitle = params.get('title');
+    var sharedText = params.get('text');
+    function goTab(tab) {
+      var btn = document.querySelector('.tab-btn[data-tab="' + tab + '"]');
+      if (btn) btn.click();
+    }
+    if (action === 'new-expense') {
+      goTab('presupuesto');
+      setTimeout(function () { var f = document.querySelector('#addTxForm [name="nombre"]'); if (f) f.focus(); }, 60);
+    } else if (action === 'new-payment') {
+      goTab('agenda');
+      setTimeout(function () { var f = document.querySelector('#addPayForm [name="payName"]'); if (f) f.focus(); }, 60);
+    } else if (action === 'calculator') {
+      goTab('calculadora');
+    } else if (action === 'new-note') {
+      goTab('notas');
+      setTimeout(function () { var f = document.querySelector('#addNoteForm [name="noteTitle"]'); if (f) f.focus(); }, 60);
+    } else if (sharedTitle || sharedText) {
+      goTab('presupuesto');
+      var f = document.getElementById('addTxForm');
+      if (sharedTitle) f.nombre.value = sharedTitle;
+      if (sharedText) f.nota.value = sharedText;
+      setTimeout(function () { f.nombre.focus(); }, 60);
+    }
+    if (action || sharedTitle || sharedText) history.replaceState(null, '', window.location.pathname);
+  })();
 
   loadState();
   refreshCategoryOptions();
