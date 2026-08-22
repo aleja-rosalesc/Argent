@@ -516,15 +516,25 @@
 
   /* ---- Calculadora ---- */
   .calc-card { max-width: 340px; }
+  .calc-display-wrap { position: relative; margin-bottom: 14px; border-radius: 10px; }
+  .calc-display-wrap:focus-within { box-shadow: 0 0 0 2px var(--accent); border-radius: 10px; }
   .calc-display {
     font-family: var(--font-mono); font-size: 2rem; font-weight: 600; text-align: right;
-    padding: 16px 14px; margin-bottom: 14px; background: var(--bg); border-radius: 10px; border: 1px solid var(--border);
+    padding: 16px 14px; background: var(--bg); border-radius: 10px; border: 1px solid var(--border);
     overflow-x: auto; white-space: nowrap; color: var(--ink);
+  }
+  .calc-key-input {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; margin: 0; padding: 0;
+    background: transparent; font-size: 16px; cursor: text;
+  }
+  .calc-mem-flag {
+    position: absolute; left: 12px; top: 9px; font-size: 0.6875rem; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft); padding: 1px 7px; border-radius: 999px; pointer-events: none;
   }
   .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .calc-btn {
     border: 1px solid var(--border); background: var(--bg); color: var(--ink); border-radius: 9px;
-    padding: 15px 0; font-size: 1.0625rem; font-weight: 600; cursor: pointer; font-family: var(--font-mono);
+    padding: 13px 0; font-size: 1.0625rem; font-weight: 600; cursor: pointer; font-family: var(--font-mono);
   }
   .calc-btn:hover { background: var(--surface-2); }
   .calc-fn { background: var(--surface-2); color: var(--ink-muted); }
@@ -925,8 +935,20 @@
         </div>
       </div>
       <div class="card calc-card">
-        <div class="calc-display" id="calcDisplay">0</div>
+        <div class="calc-display-wrap">
+          <span class="calc-mem-flag" id="calcMemFlag" hidden>M</span>
+          <div class="calc-display" id="calcDisplay">0</div>
+          <input type="text" inputmode="decimal" id="calcKeyInput" class="calc-key-input" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Calculadora">
+        </div>
         <div class="calc-grid">
+          <button type="button" class="calc-btn calc-fn" data-calc="memclear">MC</button>
+          <button type="button" class="calc-btn calc-fn" data-calc="memrecall">MR</button>
+          <button type="button" class="calc-btn calc-fn" data-calc="memadd">M+</button>
+          <button type="button" class="calc-btn calc-fn" data-calc="memsub">M−</button>
+          <button type="button" class="calc-btn calc-fn" data-calc="open">(</button>
+          <button type="button" class="calc-btn calc-fn" data-calc="close">)</button>
+          <button type="button" class="calc-btn calc-fn" data-calc="sqrt">√</button>
+          <button type="button" class="calc-btn calc-fn" data-calc="backspace">⌫</button>
           <button type="button" class="calc-btn calc-fn" data-calc="clear">AC</button>
           <button type="button" class="calc-btn calc-fn" data-calc="sign">±</button>
           <button type="button" class="calc-btn calc-fn" data-calc="percent">%</button>
@@ -1719,63 +1741,215 @@
     saveState();
   }
 
-  /* ---------------- Calculadora (local tool, no data to persist) ---------------- */
+  /* ---------------- Calculadora: expression engine (parens, √, memoria, sin eval()) ---------------- */
   var calcDisplay = document.getElementById('calcDisplay');
-  var calc = { value: '0', prev: null, op: null, resetNext: false };
-  function calcRender() { calcDisplay.textContent = calc.value; }
+  var calcMemFlag = document.getElementById('calcMemFlag');
+  var calc = { expr: '', justEvaluated: false, memory: 0 };
+
+  function calcFormatNumber(n) {
+    if (!isFinite(n)) return null;
+    return String(Math.round(n * 1e8) / 1e8);
+  }
+  function calcSafeEval(str) {
+    var i = 0;
+    function peek() { return str[i]; }
+    function isDigit(c) { return c >= '0' && c <= '9'; }
+    function parseNumber() {
+      var start = i;
+      while (i < str.length && (isDigit(str[i]) || str[i] === '.')) i++;
+      if (i === start) throw new Error('num');
+      return parseFloat(str.slice(start, i));
+    }
+    function parseFactor() {
+      var c = peek();
+      if (c === '-') { i++; return -parseFactor(); }
+      if (c === '+') { i++; return parseFactor(); }
+      if (c === '√') {
+        i++;
+        if (peek() !== '(') throw new Error('sqrt');
+        i++;
+        var v = parseExpr();
+        if (peek() !== ')') throw new Error('sqrt close');
+        i++;
+        if (v < 0) throw new Error('sqrt neg');
+        return Math.sqrt(v);
+      }
+      if (c === '(') {
+        i++;
+        var v2 = parseExpr();
+        if (peek() !== ')') throw new Error('paren close');
+        i++;
+        return v2;
+      }
+      if (isDigit(c) || c === '.') return parseNumber();
+      throw new Error('unexpected ' + c);
+    }
+    function parseTerm() {
+      var v = parseFactor();
+      while (peek() === '×' || peek() === '÷') {
+        var op = str[i]; i++;
+        var rhs = parseFactor();
+        v = op === '×' ? v * rhs : (rhs === 0 ? NaN : v / rhs);
+      }
+      return v;
+    }
+    function parseExpr() {
+      var v = parseTerm();
+      while (peek() === '+' || peek() === '-') {
+        var op = str[i]; i++;
+        var rhs = parseTerm();
+        v = op === '+' ? v + rhs : v - rhs;
+      }
+      return v;
+    }
+    if (str === '') throw new Error('empty');
+    var result = parseExpr();
+    if (i !== str.length) throw new Error('trailing');
+    return result;
+  }
+  function calcBalanced(str) {
+    var opens = (str.match(/\(/g) || []).length;
+    var closes = (str.match(/\)/g) || []).length;
+    for (var k = 0; k < opens - closes; k++) str += ')';
+    return str;
+  }
+  function calcCurrentValue() {
+    if (calc.expr === '') return 0;
+    try { var v = calcSafeEval(calcBalanced(calc.expr)); return isFinite(v) ? v : 0; } catch (e) { return 0; }
+  }
+  function calcRender() {
+    calcDisplay.textContent = calc.expr === '' ? '0' : calc.expr.replace(/-/g, '−');
+    calcMemFlag.hidden = calc.memory === 0;
+  }
   function calcDigit(d) {
-    if (calc.resetNext) { calc.value = d === '.' ? '0.' : d; calc.resetNext = false; calcRender(); return; }
-    if (d === '.') { if (calc.value.indexOf('.') === -1) calc.value += '.'; calcRender(); return; }
-    calc.value = (calc.value === '0') ? d : calc.value + d;
+    if (calc.justEvaluated) { calc.expr = ''; calc.justEvaluated = false; }
+    var seg = calc.expr.split(/[+\-×÷(]/).pop();
+    if (d === '.') {
+      if (seg.indexOf('.') !== -1) { calcRender(); return; }
+      calc.expr += seg === '' ? '0.' : '.';
+      calcRender();
+      return;
+    }
+    if (seg === '0') calc.expr = calc.expr.slice(0, -1) + d;
+    else calc.expr += d;
     calcRender();
   }
-  function calcApplyOp() {
-    if (calc.op === null || calc.prev === null) return;
-    var a = calc.prev, b = parseFloat(calc.value) || 0, r = 0;
-    if (calc.op === '+') r = a + b;
-    else if (calc.op === '-') r = a - b;
-    else if (calc.op === '×') r = a * b;
-    else if (calc.op === '÷') r = b === 0 ? 0 : a / b;
-    calc.value = String(Math.round(r * 1e8) / 1e8);
+  function calcOp(sym) {
+    if (calc.justEvaluated) calc.justEvaluated = false;
+    if (calc.expr === '') { if (sym === '-') { calc.expr = '-'; calcRender(); } return; }
+    var last = calc.expr.slice(-1);
+    if (/[+\-×÷]/.test(last)) { calc.expr = calc.expr.slice(0, -1) + sym; calcRender(); return; }
+    if (last === '(') { if (sym === '-') { calc.expr += '-'; calcRender(); } return; }
+    calc.expr += sym;
+    calcRender();
+  }
+  function calcOpen() {
+    if (calc.justEvaluated) { calc.expr = ''; calc.justEvaluated = false; }
+    var last = calc.expr.slice(-1);
+    if (last && /[0-9)%]/.test(last)) calc.expr += '×';
+    calc.expr += '(';
+    calcRender();
+  }
+  function calcClose() {
+    var opens = (calc.expr.match(/\(/g) || []).length;
+    var closes = (calc.expr.match(/\)/g) || []).length;
+    var last = calc.expr.slice(-1);
+    if (opens > closes && last && /[0-9)]/.test(last)) { calc.expr += ')'; calcRender(); }
+  }
+  function calcSqrt() {
+    if (calc.justEvaluated) { calc.expr = ''; calc.justEvaluated = false; }
+    var last = calc.expr.slice(-1);
+    if (last && /[0-9)%]/.test(last)) calc.expr += '×';
+    calc.expr += '√(';
+    calcRender();
+  }
+  function calcBackspace() {
+    if (calc.justEvaluated) { calc.expr = ''; calc.justEvaluated = false; calcRender(); return; }
+    if (calc.expr === '') return;
+    calc.expr = calc.expr.slice(-2) === '√(' ? calc.expr.slice(0, -2) : calc.expr.slice(0, -1);
+    calcRender();
+  }
+  function calcPercent() {
+    var m = calc.expr.match(/([0-9.]+)$/);
+    if (!m) return;
+    calc.expr = calc.expr.slice(0, calc.expr.length - m[1].length) + String((parseFloat(m[1]) || 0) / 100);
+    calcRender();
+  }
+  function calcSign() {
+    var m = calc.expr.match(/([0-9.]+)$/);
+    if (!m) return;
+    var start = calc.expr.length - m[1].length;
+    var before = calc.expr.slice(0, start);
+    var isUnaryMinus = before.slice(-1) === '-' && (start - 1 === 0 || /[+\-×÷(]/.test(before.slice(-2, -1)));
+    calc.expr = isUnaryMinus ? before.slice(0, -1) + m[1] : before + '-' + m[1];
+    calcRender();
+  }
+  function calcClear() { calc = { expr: '', justEvaluated: false, memory: calc.memory }; calcRender(); }
+  function calcEquals() {
+    if (calc.expr === '') return;
+    var result = null;
+    try { result = calcSafeEval(calcBalanced(calc.expr)); } catch (e) { result = null; }
+    var formatted = result === null ? null : calcFormatNumber(result);
+    calc.expr = formatted === null ? 'Error' : formatted;
+    calc.justEvaluated = true;
+    calcRender();
+  }
+  function calcMemClear() { calc.memory = 0; calcRender(); }
+  function calcMemAdd() { calc.memory += calcCurrentValue(); calcRender(); }
+  function calcMemSub() { calc.memory -= calcCurrentValue(); calcRender(); }
+  function calcMemRecall() {
+    if (calc.justEvaluated) { calc.expr = ''; calc.justEvaluated = false; }
+    var last = calc.expr.slice(-1);
+    if (calc.expr !== '' && !/[+\-×÷(]/.test(last)) return;
+    var formatted = calcFormatNumber(calc.memory);
+    calc.expr += formatted === null ? '0' : formatted;
+    calcRender();
   }
   function runCalcAction(kind, extra) {
     if (kind === 'digit') calcDigit(extra);
-    else if (kind === 'clear') { calc = { value: '0', prev: null, op: null, resetNext: false }; calcRender(); }
-    else if (kind === 'sign') { calc.value = String((parseFloat(calc.value) || 0) * -1); calcRender(); }
-    else if (kind === 'percent') { calc.value = String((parseFloat(calc.value) || 0) / 100); calcRender(); }
-    else if (kind === 'op') {
-      if (calc.op !== null && !calc.resetNext) calcApplyOp();
-      calc.prev = parseFloat(calc.value) || 0;
-      calc.op = extra;
-      calc.resetNext = true;
-      calcRender();
-    } else if (kind === 'equals') {
-      calcApplyOp();
-      calc.op = null; calc.prev = null; calc.resetNext = true;
-      calcRender();
-    }
+    else if (kind === 'clear') calcClear();
+    else if (kind === 'sign') calcSign();
+    else if (kind === 'percent') calcPercent();
+    else if (kind === 'op') calcOp(extra);
+    else if (kind === 'equals') calcEquals();
+    else if (kind === 'open') calcOpen();
+    else if (kind === 'close') calcClose();
+    else if (kind === 'backspace') calcBackspace();
+    else if (kind === 'sqrt') calcSqrt();
+    else if (kind === 'memclear') calcMemClear();
+    else if (kind === 'memrecall') calcMemRecall();
+    else if (kind === 'memadd') calcMemAdd();
+    else if (kind === 'memsub') calcMemSub();
   }
   document.querySelector('.calc-grid').addEventListener('click', function (e) {
     var btn = e.target.closest('.calc-btn');
     if (!btn) return;
     runCalcAction(btn.dataset.calc, btn.dataset.calc === 'op' ? btn.dataset.op : btn.dataset.digit);
   });
-  var calcKeyMap = { '+': '+', '-': '-', '*': '×', '×': '×', '/': '÷', '÷': '÷' };
-  var calcPanel = document.querySelector('[data-panel="calculadora"]');
-  document.addEventListener('keydown', function (e) {
-    if (calcPanel.hidden) return;
-    var k = e.key;
-    if (/^[0-9]$/.test(k)) { runCalcAction('digit', k); e.preventDefault(); }
-    else if (k === '.' || k === ',') { runCalcAction('digit', '.'); e.preventDefault(); }
-    else if (calcKeyMap[k]) { runCalcAction('op', calcKeyMap[k]); e.preventDefault(); }
-    else if (k === 'Enter' || k === '=') { runCalcAction('equals'); e.preventDefault(); }
-    else if (k === 'Backspace') {
-      calc.value = calc.value.length > 1 ? calc.value.slice(0, -1) : '0';
-      calcRender(); e.preventDefault();
-    } else if (k === 'Escape' || k === 'Delete') { runCalcAction('clear'); e.preventDefault(); }
-    else if (k === '%') { runCalcAction('percent'); e.preventDefault(); }
+  calcRender();
+
+  /* ---- Physical / on-screen phone keyboard input, routed through a hidden focus target ---- */
+  var calcKeyInput = document.getElementById('calcKeyInput');
+  var calcKeyMap = { '+': '+', '-': '-', '−': '-', '*': '×', '×': '×', '/': '÷', '÷': '÷' };
+  document.querySelector('.calc-display-wrap').addEventListener('click', function () { calcKeyInput.focus(); });
+  calcKeyInput.addEventListener('input', function () {
+    var val = calcKeyInput.value;
+    calcKeyInput.value = '';
+    for (var i = 0; i < val.length; i++) {
+      var ch = val[i];
+      if (/[0-9]/.test(ch)) runCalcAction('digit', ch);
+      else if (ch === '.' || ch === ',') runCalcAction('digit', '.');
+      else if (calcKeyMap[ch]) runCalcAction('op', calcKeyMap[ch]);
+      else if (ch === '(') runCalcAction('open');
+      else if (ch === ')') runCalcAction('close');
+      else if (ch === '%') runCalcAction('percent');
+    }
   });
-  document.querySelector('.calc-card').setAttribute('tabindex', '0');
+  calcKeyInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === '=') { runCalcAction('equals'); calcKeyInput.value = ''; e.preventDefault(); }
+    else if (e.key === 'Backspace') { runCalcAction('backspace'); calcKeyInput.value = ''; e.preventDefault(); }
+    else if (e.key === 'Escape') { runCalcAction('clear'); calcKeyInput.value = ''; e.preventDefault(); }
+  });
 
   /* ---------------- Persistence: this browser's localStorage (no cross-device sync) ---------------- */
   function saveState() {
