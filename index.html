@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Argent</title>
 <meta name="description" content="Presupuesto quincenal, creditos con abono automatico, agenda de pagos y calculadora, todo en un solo lugar.">
 <link rel="manifest" href="manifest.json">
@@ -91,7 +91,7 @@
   [data-palette="naranja"][data-mode="dark"]   { --bg:#1C1206; --surface:#291A0C; --accent:#E4935A; --accent-soft:#3A2612; --accent-2:#4FC0A2; --accent-2-soft:#123A30; }
 
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  html, body { height: 100%; overscroll-behavior: none; }
   body {
     margin: 0;
     background: var(--bg);
@@ -108,6 +108,11 @@
   input, textarea, [contenteditable] {
     -webkit-user-select: text; user-select: text;
     -webkit-touch-callout: default;
+  }
+  img {
+    -webkit-user-drag: none; user-drag: none;
+    -webkit-touch-callout: none;
+    pointer-events: none;
   }
   h1, h2, h3 { font-family: var(--font-display); font-weight: 600; text-wrap: balance; margin: 0; }
   ::selection { background: var(--accent-soft); }
@@ -890,6 +895,11 @@
     try { localStorage.setItem('lm-mode', next); } catch (e) {}
   });
   syncThemeUI();
+
+  /* ---------------- Kill browser-style long-press menus (native app feel) ---------------- */
+  document.addEventListener('contextmenu', function (e) {
+    if (!e.target.closest('input, textarea, [contenteditable]')) e.preventDefault();
+  });
 
   /* ---------------- Tabs (local UI state) ---------------- */
   var tabBtns = document.querySelectorAll('.tab-btn');
