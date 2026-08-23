@@ -333,6 +333,7 @@
     [data-panel="resumen"] .card:nth-of-type(1) { animation-delay: .1s; }
     [data-panel="resumen"] .card:nth-of-type(2) { animation-delay: .16s; }
     [data-panel="resumen"] .card:nth-of-type(3) { animation-delay: .22s; }
+    [data-panel="resumen"] .card:nth-of-type(4) { animation-delay: .28s; }
   }
 
   /* ---- Money inputs: visible $ prefix ---- */
@@ -372,6 +373,25 @@
   .qn-stat { display: flex; justify-content: space-between; font-size: 0.7812rem; padding: 3px 0; }
   .qn-stat .lbl { color: var(--ink-muted); }
   .qn-stat .val { font-family: var(--font-mono); font-weight: 600; }
+
+  /* ---- Monthly history chart (Resumen) ---- */
+  .history-legend { display: flex; align-items: center; gap: 6px; font-size: 0.6875rem; color: var(--ink-muted); font-weight: 600; flex: none; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .legend-dot.ing { background: var(--success); }
+  .legend-dot.gas { background: var(--danger); }
+  .history-chart { display: flex; align-items: flex-end; gap: 16px; overflow-x: auto; padding: 4px 2px 0; }
+  .history-chart:empty { display: none; }
+  .history-chart:empty + .empty-hint { display: block; }
+  .history-col { display: flex; flex-direction: column; align-items: center; gap: 7px; flex: none; width: 46px; }
+  .history-col.is-current .history-month { color: var(--accent); }
+  .history-bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; }
+  .history-bar { width: 13px; border-radius: 4px 4px 0 0; min-height: 2px; }
+  .history-bar.ing { background: var(--success); }
+  .history-bar.gas { background: var(--danger); }
+  .history-bal { font-size: 0.625rem; font-family: var(--font-mono); font-weight: 700; }
+  .history-bal.positive { color: var(--success); }
+  .history-bal.negative { color: var(--danger); }
+  .history-month { font-size: 0.6875rem; color: var(--ink-muted); font-weight: 600; text-transform: capitalize; }
 
   /* ---- Category cards (Presupuesto) ---- */
   .categories-list, .creditos-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
@@ -764,6 +784,21 @@
       <div class="card">
         <div class="card-head">
           <div class="card-title">
+            <svg class="section-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+            <h2 data-i18n="hHistorial">Historial mensual</h2>
+          </div>
+          <div class="history-legend">
+            <span class="legend-dot ing"></span><span data-i18n="ingresosLbl">Ingresos</span>
+            <span class="legend-dot gas"></span><span data-i18n="gastosLbl">Gastos</span>
+          </div>
+        </div>
+        <div class="history-chart" id="historyChart"></div>
+        <p class="empty-hint" id="historyEmpty" data-i18n="emptyHistorial">Aún no hay movimientos</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">
             <svg class="section-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a5 5 0 0 0-5 5v3.5c0 .9-.4 1.7-1 2.3L5 15h14l-1-1.2c-.6-.6-1-1.4-1-2.3V8a5 5 0 0 0-5-5Z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>
             <h2 data-i18n="hAlertas">Alertas de pagos</h2>
           </div>
@@ -1076,6 +1111,7 @@
       aboutLine: 'Argent — tu agenda financiera',
       kpiIngresosLbl: 'Ingresos · quincena', kpiGastosLbl: 'Gastos · quincena', kpiBalanceLbl: 'Balance · quincena', kpiAlertasLbl: 'Por vencer / vencidos',
       hQuincenas: 'Quincena 1 vs. Quincena 2', hAlertas: 'Alertas de pagos', emptyAlerts: 'Todo al día',
+      hHistorial: 'Historial mensual', emptyHistorial: 'Aún no hay movimientos',
       hPresupCat: 'Presupuesto por categoría', emptyCatSummary: 'Sin categorías aún',
       hCategorias: 'Categorías', emptyCategories: 'Sin categorías',
       hMovimientos: 'Movimientos', emptyMovs: 'Sin movimientos',
@@ -1108,6 +1144,7 @@
       aboutLine: 'Argent — your financial companion',
       kpiIngresosLbl: 'Income · pay period', kpiGastosLbl: 'Expenses · pay period', kpiBalanceLbl: 'Balance · pay period', kpiAlertasLbl: 'Due soon / overdue',
       hQuincenas: 'Period 1 vs. Period 2', hAlertas: 'Payment alerts', emptyAlerts: 'All caught up',
+      hHistorial: 'Monthly history', emptyHistorial: 'No transactions yet',
       hPresupCat: 'Budget by category', emptyCatSummary: 'No categories yet',
       hCategorias: 'Categories', emptyCategories: 'No categories',
       hMovimientos: 'Transactions', emptyMovs: 'No transactions',
@@ -1609,6 +1646,59 @@
     }).join('');
   }
 
+  function lastNMonths(n) {
+    var d = new Date(todayISO() + 'T00:00:00');
+    d.setDate(1);
+    var out = [];
+    for (var i = n - 1; i >= 0; i--) {
+      var dt = new Date(d.getFullYear(), d.getMonth() - i, 1);
+      out.push(dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'));
+    }
+    return out;
+  }
+  function formatCompactCOP(n) {
+    var abs = Math.abs(n), sign = n < 0 ? '-' : '';
+    if (abs >= 1e6) return sign + '$' + (Math.round(abs / 1e5) / 10) + 'M';
+    if (abs >= 1e3) return sign + '$' + Math.round(abs / 1e3) + 'K';
+    return sign + '$' + Math.round(abs);
+  }
+  function renderHistory(txCards) {
+    var months = lastNMonths(6);
+    var totals = {};
+    months.forEach(function (m) { totals[m] = { ing: 0, gas: 0 }; });
+    txCards.forEach(function (card) {
+      var fecha = card.querySelector('.tx-date').value;
+      var mk = monthKey(fecha);
+      if (!totals[mk]) return;
+      var monto = Number(card.querySelector('.tx-amount').value) || 0;
+      if (card.dataset.tipo === 'ingreso') totals[mk].ing += monto; else totals[mk].gas += monto;
+    });
+    var max = 0;
+    months.forEach(function (m) { max = Math.max(max, totals[m].ing, totals[m].gas); });
+    var wrap = document.getElementById('historyChart');
+    if (max <= 0) { wrap.innerHTML = ''; return; }
+    var currentMonth = monthKey(todayISO());
+    var currentYear = new Date(todayISO() + 'T00:00:00').getFullYear();
+    var locale = root.lang === 'en' ? 'en-US' : 'es-CO';
+    wrap.innerHTML = months.map(function (m) {
+      var mt = totals[m];
+      var bal = mt.ing - mt.gas;
+      var ingH = Math.max(2, Math.round((mt.ing / max) * 120));
+      var gasH = Math.max(2, Math.round((mt.gas / max) * 120));
+      var d = new Date(m + '-01T00:00:00');
+      var label = d.toLocaleDateString(locale, { month: 'short' }) + (d.getFullYear() !== currentYear ? " '" + String(d.getFullYear()).slice(2) : '');
+      return '<div class="history-col' + (m === currentMonth ? ' is-current' : '') + '" title="' +
+          t('ingresosLbl') + ' ' + formatCOP(mt.ing) + ' · ' + t('gastosLbl') + ' ' + formatCOP(mt.gas) + '">' +
+        '<div class="history-bars">' +
+          '<div class="history-bar ing" style="height:' + ingH + 'px"></div>' +
+          '<div class="history-bar gas" style="height:' + gasH + 'px"></div>' +
+        '</div>' +
+        '<span class="history-bal ' + (bal >= 0 ? 'positive' : 'negative') + '">' + formatCompactCOP(bal) + '</span>' +
+        '<span class="history-month">' + label + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
   function recompute() {
     var todayIso = todayISO();
     var thisMonth = monthKey(todayIso);
@@ -1653,6 +1743,7 @@
     balanceEl.classList.toggle('negative', balance < 0);
 
     renderQnCompare(txCards, thisMonth, todayQ);
+    renderHistory(txCards);
 
     // ---- categories: quincenal budget (Q1 or Q2, whichever is current) vs. quincenal spend ----
     var summaryCats = document.getElementById('summaryCategories');
