@@ -393,6 +393,16 @@
   .history-bal.negative { color: var(--danger); }
   .history-month { font-size: 0.6875rem; color: var(--ink-muted); font-weight: 600; text-transform: capitalize; }
 
+  /* ---- Movimientos: search + tipo filter ---- */
+  .tx-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .tx-search-wrap { position: relative; flex: 1 1 180px; min-width: 140px; }
+  .tx-search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ink-muted); pointer-events: none; }
+  .tx-search-input {
+    width: 100%; padding: 8px 10px 8px 32px; border: 1px solid var(--border); border-radius: 999px;
+    background: var(--bg); color: var(--ink); font-size: 0.8125rem; font-family: inherit;
+  }
+  .tx-search-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+
   /* ---- Category cards (Presupuesto) ---- */
   .categories-list, .creditos-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
   .categories-list:empty, .creditos-list:empty { display: none; }
@@ -455,6 +465,7 @@
     background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
     padding: 11px 13px; display: flex; flex-direction: column; gap: 4px;
   }
+  .tx-card[hidden] { display: none; }
   .tx-tag { font-size: 0.6875rem; font-weight: 700; padding: 3px 7px; border-radius: 999px; text-align: center; text-transform: uppercase; letter-spacing: .03em; flex: none; }
   .tx-tag.ingreso { background: var(--success-soft); color: var(--success); }
   .tx-tag.gasto { background: var(--danger-soft); color: var(--danger); }
@@ -854,8 +865,20 @@
             <h2 data-i18n="hMovimientos">Movimientos</h2>
           </div>
         </div>
+        <div class="tx-filter-row">
+          <span class="tx-search-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="txSearchInput" class="tx-search-input" placeholder="Buscar" data-i18n-ph="phBuscar" autocomplete="off">
+          </span>
+          <div class="opt-row" id="txTipoFilter">
+            <button type="button" class="opt-pill active" data-tipo="all" data-i18n="filterAll">Todos</button>
+            <button type="button" class="opt-pill" data-tipo="ingreso" data-i18n="optIngreso">Ingreso</button>
+            <button type="button" class="opt-pill" data-tipo="gasto" data-i18n="optGasto">Gasto</button>
+          </div>
+        </div>
         <div class="tx-list" id="txList"></div>
         <p class="empty-hint" data-i18n="emptyMovs">Sin movimientos</p>
+        <p class="empty-hint" id="movsNoResults" data-i18n="noResults">Sin resultados</p>
         <form class="add-form" id="addTxForm">
           <select name="tipo" style="width:100px">
             <option value="gasto" data-i18n="optGasto">Gasto</option>
@@ -1132,7 +1155,7 @@
       hHistorial: 'Historial mensual', emptyHistorial: 'Aún no hay movimientos',
       hPresupCat: 'Presupuesto por categoría', emptyCatSummary: 'Sin categorías aún',
       hCategorias: 'Categorías', emptyCategories: 'Sin categorías',
-      hMovimientos: 'Movimientos', emptyMovs: 'Sin movimientos',
+      hMovimientos: 'Movimientos', emptyMovs: 'Sin movimientos', filterAll: 'Todos', noResults: 'Sin resultados', phBuscar: 'Buscar',
       hMisCreditos: 'Mis créditos', emptyCreditos: 'Sin créditos',
       hMetas: 'Metas de ahorro', emptyMetas: 'Sin metas', phMetaName: 'Nombre de la meta (ej. Vacaciones)', phMetaTotal: 'Monto objetivo', btnAddMeta: 'Agregar meta',
       metaObjetivoLbl: 'Objetivo', eliminarMeta: 'Eliminar meta', ahorrado: 'Ahorrado', faltante: 'Faltante', metaLograda: '¡Meta lograda! 🎉', pctAhorradoSuffix: '% ahorrado',
@@ -1167,7 +1190,7 @@
       hHistorial: 'Monthly history', emptyHistorial: 'No transactions yet',
       hPresupCat: 'Budget by category', emptyCatSummary: 'No categories yet',
       hCategorias: 'Categories', emptyCategories: 'No categories',
-      hMovimientos: 'Transactions', emptyMovs: 'No transactions',
+      hMovimientos: 'Transactions', emptyMovs: 'No transactions', filterAll: 'All', noResults: 'No results', phBuscar: 'Search',
       hMisCreditos: 'My credits', emptyCreditos: 'No credits',
       hMetas: 'Savings goals', emptyMetas: 'No goals', phMetaName: 'Goal name (e.g. Vacation)', phMetaTotal: 'Target amount', btnAddMeta: 'Add goal',
       metaObjetivoLbl: 'Target', eliminarMeta: 'Delete goal', ahorrado: 'Saved so far', faltante: 'Remaining', metaLograda: 'Goal reached! 🎉', pctAhorradoSuffix: '% saved',
@@ -1478,6 +1501,34 @@
     } else {
       refreshCategoryOptions();
     }
+  });
+
+  /* ---------------- Movimientos: search + tipo filter (view-only, never touches the data) ---------------- */
+  var txSearchInput = document.getElementById('txSearchInput');
+  var txMovsNoResults = document.getElementById('movsNoResults');
+  var txTipoFilterValue = 'all';
+  function applyTxFilter() {
+    var query = txSearchInput.value.trim().toLowerCase();
+    var cards = Array.prototype.slice.call(txList.querySelectorAll('.tx-card'));
+    var anyVisible = false;
+    cards.forEach(function (card) {
+      var matchesTipo = txTipoFilterValue === 'all' || card.dataset.tipo === txTipoFilterValue;
+      var haystack = (card.querySelector('.tx-name').textContent + ' ' + card.querySelector('.tx-cat').textContent + ' ' + card.querySelector('.tx-note').textContent).toLowerCase();
+      var matchesQuery = query === '' || haystack.indexOf(query) !== -1;
+      var visible = matchesTipo && matchesQuery;
+      card.hidden = !visible;
+      if (visible) anyVisible = true;
+    });
+    var isFiltering = query !== '' || txTipoFilterValue !== 'all';
+    txMovsNoResults.style.display = (cards.length > 0 && !anyVisible && isFiltering) ? 'block' : 'none';
+  }
+  txSearchInput.addEventListener('input', applyTxFilter);
+  document.querySelectorAll('#txTipoFilter .opt-pill').forEach(function (p) {
+    p.addEventListener('click', function () {
+      txTipoFilterValue = p.dataset.tipo;
+      document.querySelectorAll('#txTipoFilter .opt-pill').forEach(function (pp) { pp.classList.toggle('active', pp === p); });
+      applyTxFilter();
+    });
   });
 
   document.getElementById('addCategoryForm').addEventListener('submit', function (e) {
@@ -1908,6 +1959,7 @@
       });
     document.getElementById('kpiAlertas').textContent = String(alertCount);
     notifyIfNeeded(alertCount);
+    applyTxFilter();
     saveState();
   }
 
