@@ -293,6 +293,7 @@
   .kpi-value.positive { color: var(--success); }
   .kpi-value.negative { color: var(--danger); }
   .kpi-sub { font-size: 0.6562rem; color: var(--ink-muted); margin-top: 5px; font-family: var(--font-mono); }
+  .kpi-sub.kpi-planned:not(:empty) { color: var(--accent-2); font-weight: 700; }
 
   .card {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
@@ -311,6 +312,12 @@
     border-radius: 9px; padding: 9px 12px; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
   }
   .notify-btn:hover { filter: brightness(1.05); }
+  .plan-btn {
+    display: block; width: 100%; text-align: left;
+    background: var(--accent-2-soft); color: var(--accent-2); border: 1px solid var(--accent-2);
+    border-radius: 9px; padding: 10px 14px; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+  }
+  .plan-btn:hover { filter: brightness(1.05); }
   .cal-btn { font-size: 0.8125rem; }
 
   /* ---- Motion (respects prefers-reduced-motion) ---- */
@@ -469,6 +476,15 @@
   .tx-tag { font-size: 0.6875rem; font-weight: 700; padding: 3px 7px; border-radius: 999px; text-align: center; text-transform: uppercase; letter-spacing: .03em; flex: none; }
   .tx-tag.ingreso { background: var(--success-soft); color: var(--success); }
   .tx-tag.gasto { background: var(--danger-soft); color: var(--danger); }
+  .tx-card[data-estado="planeado"] { border-style: dashed; border-color: var(--accent-2); }
+  .tx-planned-badge {
+    display: none; font-size: 0.625rem; font-weight: 700; padding: 3px 7px; border-radius: 999px;
+    background: var(--accent-2-soft); color: var(--accent-2); flex: none; text-transform: uppercase; letter-spacing: .02em;
+  }
+  .tx-card[data-estado="planeado"] .tx-planned-badge { display: inline-block; }
+  .tx-confirm { display: none; color: var(--success); }
+  .tx-confirm:hover { color: var(--success); background: var(--success-soft); }
+  .tx-card[data-estado="planeado"] .tx-confirm { display: inline-flex; align-items: center; justify-content: center; }
 
   .tx-line1, .pay-line1 { display: flex; align-items: center; gap: 8px; }
   .tx-name, .pay-name {
@@ -767,6 +783,7 @@
             <span data-i18n="kpiGastosLbl">Gastos · quincena</span>
           </div>
           <div class="kpi-value negative num" id="kpiGastos">$ 0</div>
+          <div class="kpi-sub kpi-planned" id="kpiGastosSub"></div>
         </div>
         <div class="kpi-card kpi-balance">
           <div class="kpi-label">
@@ -783,6 +800,8 @@
           <div class="kpi-value attn num" id="kpiAlertas">0</div>
         </div>
       </div>
+
+      <button type="button" id="planQuincenaBtn" class="plan-btn" hidden></button>
 
       <div class="card">
         <div class="card-head">
@@ -874,6 +893,7 @@
             <button type="button" class="opt-pill active" data-tipo="all" data-i18n="filterAll">Todos</button>
             <button type="button" class="opt-pill" data-tipo="ingreso" data-i18n="optIngreso">Ingreso</button>
             <button type="button" class="opt-pill" data-tipo="gasto" data-i18n="optGasto">Gasto</button>
+            <button type="button" class="opt-pill" data-tipo="planeado" data-i18n="filterPlaneado">Planeado</button>
           </div>
         </div>
         <div class="tx-list" id="txList"></div>
@@ -1150,7 +1170,7 @@
       gTextSize: 'Tamaño de texto', sSmall: 'Pequeño', sMedium: 'Mediano', sLarge: 'Grande',
       gLanguage: 'Idioma', gData: 'Datos', exportData: 'Exportar copia de seguridad', importData: 'Importar copia de seguridad', resetData: 'Borrar todos los datos',
       aboutLine: 'Argent — tu agenda financiera',
-      kpiIngresosLbl: 'Ingresos · quincena', kpiGastosLbl: 'Gastos · quincena', kpiBalanceLbl: 'Balance · quincena', kpiAlertasLbl: 'Por vencer / vencidos',
+      kpiIngresosLbl: 'Ingresos · quincena', kpiGastosLbl: 'Gastos · quincena', kpiBalanceLbl: 'Balance · quincena', kpiAlertasLbl: 'Por vencer / vencidos', plannedLbl: 'Planeado',
       hQuincenas: 'Quincena 1 vs. Quincena 2', hAlertas: 'Alertas de pagos', emptyAlerts: 'Todo al día',
       hHistorial: 'Historial mensual', emptyHistorial: 'Aún no hay movimientos',
       hPresupCat: 'Presupuesto por categoría', emptyCatSummary: 'Sin categorías aún',
@@ -1173,6 +1193,7 @@
       fijo: 'Fijo', recurrente: 'Recurrente', quincenal: 'Quincenal', mensual: 'Mensual', repetir: 'Repetir', totalLbl: 'Total',
       sinNota: 'Sin nota', eliminarCategoria: 'Eliminar categoría', eliminarCredito: 'Eliminar crédito', eliminarMovimiento: 'Eliminar movimiento',
       marcarPagado: 'Marcar como pagado', agregarCalendario: 'Agregar al calendario', eliminarPago: 'Eliminar pago', eliminarRecordatorio: 'Eliminar recordatorio',
+      confirmarMovimiento: 'Confirmar', planQuincenaBtn: 'Planear quincena', planQuincenaItems: 'ítems recurrentes', planQuincenaItem: 'ítem recurrente', planQuincenaNone: 'Ya está todo planeado', filterPlaneado: 'Planeado',
       ingresoTag: 'Ingreso', gastoTag: 'Gasto',
       pagado: 'Pagado', pagadoInactivo: 'Pagado · inactivo', pctAbonadoSuffix: '% abonado', vencidoPrefix: 'Vencido', venceHoy: 'Vence hoy', enDiasPrefix: 'En', alDia: 'Al día',
       ingresosLbl: 'Ingresos', gastosLbl: 'Gastos', balanceLbl: 'Balance', quincenaLbl: 'Quincena', q1Range: '1 – 15', q2Range: '16 – fin de mes',
@@ -1185,7 +1206,7 @@
       gTextSize: 'Text size', sSmall: 'Small', sMedium: 'Medium', sLarge: 'Large',
       gLanguage: 'Language', gData: 'Data', exportData: 'Export backup', importData: 'Import backup', resetData: 'Delete all data',
       aboutLine: 'Argent — your financial companion',
-      kpiIngresosLbl: 'Income · pay period', kpiGastosLbl: 'Expenses · pay period', kpiBalanceLbl: 'Balance · pay period', kpiAlertasLbl: 'Due soon / overdue',
+      kpiIngresosLbl: 'Income · pay period', kpiGastosLbl: 'Expenses · pay period', kpiBalanceLbl: 'Balance · pay period', kpiAlertasLbl: 'Due soon / overdue', plannedLbl: 'Planned',
       hQuincenas: 'Period 1 vs. Period 2', hAlertas: 'Payment alerts', emptyAlerts: 'All caught up',
       hHistorial: 'Monthly history', emptyHistorial: 'No transactions yet',
       hPresupCat: 'Budget by category', emptyCatSummary: 'No categories yet',
@@ -1208,6 +1229,7 @@
       fijo: 'Fixed', recurrente: 'Recurring', quincenal: 'Biweekly', mensual: 'Monthly', repetir: 'Repeat', totalLbl: 'Total',
       sinNota: 'No note', eliminarCategoria: 'Delete category', eliminarCredito: 'Delete credit', eliminarMovimiento: 'Delete transaction',
       marcarPagado: 'Mark as paid', agregarCalendario: 'Add to calendar', eliminarPago: 'Delete payment', eliminarRecordatorio: 'Delete reminder',
+      confirmarMovimiento: 'Confirm', planQuincenaBtn: 'Plan pay period', planQuincenaItems: 'recurring items', planQuincenaItem: 'recurring item', planQuincenaNone: 'Everything is already planned', filterPlaneado: 'Planned',
       ingresoTag: 'Income', gastoTag: 'Expense',
       pagado: 'Paid', pagadoInactivo: 'Paid · inactive', pctAbonadoSuffix: '% paid', vencidoPrefix: 'Overdue', venceHoy: 'Due today', enDiasPrefix: 'In', alDia: 'Current',
       ingresosLbl: 'Income', gastosLbl: 'Expenses', balanceLbl: 'Balance', quincenaLbl: 'Period', q1Range: '1 – 15', q2Range: '16 – end of month',
@@ -1232,6 +1254,8 @@
     document.querySelectorAll('.meta-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarMeta')); });
     document.querySelectorAll('.meta-total-lbl').forEach(function (el) { el.textContent = t('metaObjetivoLbl'); });
     document.querySelectorAll('.tx-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarMovimiento')); });
+    document.querySelectorAll('.tx-planned-badge').forEach(function (el) { el.textContent = t('plannedLbl'); });
+    document.querySelectorAll('.tx-confirm').forEach(function (el) { el.setAttribute('aria-label', t('confirmarMovimiento')); el.title = t('confirmarMovimiento'); });
     document.querySelectorAll('.pay-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarPago')); });
     document.querySelectorAll('.ev-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarRecordatorio')); });
     document.querySelectorAll('.pay-check').forEach(function (el) { el.setAttribute('aria-label', t('marcarPagado')); });
@@ -1392,17 +1416,20 @@
       '</span>';
   }
 
-  function createTxCard(tipo, categoria, nombre, nota, fecha, monto) {
+  function createTxCard(tipo, categoria, nombre, nota, fecha, monto, estado) {
     var card = document.createElement('div');
     card.className = 'tx-card';
     card.dataset.tipo = tipo;
+    card.dataset.estado = estado === 'planeado' ? 'planeado' : 'real';
     card.dataset.recurrente = 'false';
     card.dataset.freq = 'mensual';
     card.innerHTML =
       '<div class="tx-line1">' +
         '<span class="tx-tag ' + tipo + '">' + (tipo === 'ingreso' ? t('ingresoTag') : t('gastoTag')) + '</span>' +
+        '<span class="tx-planned-badge">' + t('plannedLbl') + '</span>' +
         '<span class="tx-name" contenteditable="true"></span>' +
         '<span class="money-wrap"><span class="money-prefix">$</span><input type="number" class="tx-amount" min="0" step="500"></span>' +
+        '<button type="button" class="icon-btn success tx-confirm" aria-label="' + t('confirmarMovimiento') + '" title="' + t('confirmarMovimiento') + '">&#10003;</button>' +
       '</div>' +
       '<div class="tx-line2">' +
         '<span class="tx-cat" contenteditable="true"></span>' +
@@ -1512,7 +1539,8 @@
     var cards = Array.prototype.slice.call(txList.querySelectorAll('.tx-card'));
     var anyVisible = false;
     cards.forEach(function (card) {
-      var matchesTipo = txTipoFilterValue === 'all' || card.dataset.tipo === txTipoFilterValue;
+      var matchesTipo = txTipoFilterValue === 'all' ||
+        (txTipoFilterValue === 'planeado' ? card.dataset.estado === 'planeado' : card.dataset.tipo === txTipoFilterValue);
       var haystack = (card.querySelector('.tx-name').textContent + ' ' + card.querySelector('.tx-cat').textContent + ' ' + card.querySelector('.tx-note').textContent).toLowerCase();
       var matchesQuery = query === '' || haystack.indexOf(query) !== -1;
       var visible = matchesTipo && matchesQuery;
@@ -1660,6 +1688,7 @@
 
   txList.addEventListener('click', function (e) {
     if (e.target.closest('.tx-remove')) { e.target.closest('.tx-card').remove(); recompute(); return; }
+    if (e.target.closest('.tx-confirm')) { e.target.closest('.tx-card').dataset.estado = 'real'; recompute(); return; }
     if (e.target.closest('.repeat-btn')) {
       var card = e.target.closest('.tx-card');
       var newDate = nextOccurrence(card.querySelector('.tx-date').value, card.dataset.freq);
@@ -1737,6 +1766,7 @@
   function renderQnCompare(txCards, thisMonth, todayQ) {
     var totals = { 1: { ing: 0, gas: 0 }, 2: { ing: 0, gas: 0 } };
     txCards.forEach(function (card) {
+      if (card.dataset.estado === 'planeado') return;
       var fecha = card.querySelector('.tx-date').value;
       if (monthKey(fecha) !== thisMonth) return;
       var q = quincenaOf(fecha);
@@ -1778,6 +1808,7 @@
     var totals = {};
     months.forEach(function (m) { totals[m] = { ing: 0, gas: 0 }; });
     txCards.forEach(function (card) {
+      if (card.dataset.estado === 'planeado') return;
       var fecha = card.querySelector('.tx-date').value;
       var mk = monthKey(fecha);
       if (!totals[mk]) return;
@@ -1810,6 +1841,63 @@
     }).join('');
   }
 
+  /* ---------------- Planear quincena: proyecta los movimientos recurrentes a la quincena actual como "planeado" ---------------- */
+  function findPlannableItems() {
+    var todayPeriod = periodKey(todayISO());
+    var recurCards = Array.prototype.slice.call(txList.querySelectorAll('.tx-card[data-recurrente="true"]'));
+    var templates = {};
+    recurCards.forEach(function (card) {
+      var nombre = card.querySelector('.tx-name').textContent.trim();
+      var categoria = card.querySelector('.tx-cat').textContent.trim();
+      var tipo = card.dataset.tipo;
+      var fecha = card.querySelector('.tx-date').value;
+      if (!fecha) return;
+      var key = tipo + '|' + categoria + '|' + nombre;
+      if (!templates[key] || fecha > templates[key].fecha) {
+        templates[key] = {
+          tipo: tipo, categoria: categoria, nombre: nombre,
+          nota: card.querySelector('.tx-note').textContent.trim(),
+          fecha: fecha, monto: Number(card.querySelector('.tx-amount').value) || 0,
+          freq: card.dataset.freq
+        };
+      }
+    });
+    var existingKeys = {};
+    Array.prototype.slice.call(txList.querySelectorAll('.tx-card')).forEach(function (card) {
+      var fecha = card.querySelector('.tx-date').value;
+      if (periodKey(fecha) !== todayPeriod) return;
+      var k = card.dataset.tipo + '|' + card.querySelector('.tx-cat').textContent.trim() + '|' + card.querySelector('.tx-name').textContent.trim();
+      existingKeys[k] = true;
+    });
+    var out = [];
+    Object.keys(templates).forEach(function (key) {
+      var tpl = templates[key];
+      var nextDate = nextOccurrence(tpl.fecha, tpl.freq);
+      if (periodKey(nextDate) !== todayPeriod || existingKeys[key]) return;
+      out.push({ tpl: tpl, nextDate: nextDate });
+    });
+    return out;
+  }
+  function updatePlanQuincenaBtn() {
+    var items = findPlannableItems();
+    var btn = document.getElementById('planQuincenaBtn');
+    if (items.length > 0) {
+      btn.hidden = false;
+      btn.textContent = '📋 ' + t('planQuincenaBtn') + ' — ' + items.length + ' ' + (items.length === 1 ? t('planQuincenaItem') : t('planQuincenaItems'));
+    } else {
+      btn.hidden = true;
+    }
+  }
+  document.getElementById('planQuincenaBtn').addEventListener('click', function () {
+    findPlannableItems().forEach(function (item) {
+      var tpl = item.tpl;
+      var clone = createTxCard(tpl.tipo, tpl.categoria, tpl.nombre, tpl.nota, item.nextDate, tpl.monto, 'planeado');
+      applyRecurState(clone, 'true', tpl.freq);
+      txList.appendChild(clone);
+    });
+    recompute();
+  });
+
   function recompute() {
     var todayIso = todayISO();
     var thisMonth = monthKey(todayIso);
@@ -1825,7 +1913,9 @@
     });
 
     // ---- current-quincena KPIs (ingresos por fuente, gastos, categorías) ----
-    var ingresos = 0, gastos = 0, salario = 0, otros = 0;
+    // "planeado" = esperado, aún no confirmado: no cuenta como real en nada de esto,
+    // solo se suma aparte para mostrar cuánto se espera gastar antes de que pase.
+    var ingresos = 0, gastos = 0, salario = 0, otros = 0, plannedGastos = 0;
     var spendByCategory = {};
     var abonoByCredit = {};
     txCards.forEach(function (card) {
@@ -1833,6 +1923,10 @@
       var monto = Number(card.querySelector('.tx-amount').value) || 0;
       var tipo = card.dataset.tipo;
       var cat = card.querySelector('.tx-cat').textContent.trim() || 'Sin categoría';
+      if (card.dataset.estado === 'planeado') {
+        if (tipo === 'gasto' && periodKey(fecha) === todayPeriod) plannedGastos += monto;
+        return;
+      }
       // créditos: abono acumulado histórico, no limitado a la quincena actual
       if (tipo === 'gasto') abonoByCredit[cat] = (abonoByCredit[cat] || 0) + monto;
       if (periodKey(fecha) !== todayPeriod) return;
@@ -1847,6 +1941,7 @@
     document.getElementById('kpiIngresos').textContent = formatCOP(ingresos);
     document.getElementById('kpiIngresosSub').textContent = t('salarioLbl') + ' ' + formatCOP(salario) + ' · ' + t('otrosLbl') + ' ' + formatCOP(otros);
     document.getElementById('kpiGastos').textContent = formatCOP(gastos);
+    document.getElementById('kpiGastosSub').textContent = plannedGastos > 0 ? t('plannedLbl') + ' ' + formatCOP(plannedGastos) : '';
     var balanceEl = document.getElementById('kpiBalance');
     var balance = ingresos - gastos;
     balanceEl.textContent = formatCOP(balance);
@@ -1960,6 +2055,7 @@
     document.getElementById('kpiAlertas').textContent = String(alertCount);
     notifyIfNeeded(alertCount);
     applyTxFilter();
+    updatePlanQuincenaBtn();
     saveState();
   }
 
@@ -2207,7 +2303,8 @@
             fecha: c.querySelector('.tx-date').value,
             monto: c.querySelector('.tx-amount').value,
             recurrente: c.dataset.recurrente,
-            freq: c.dataset.freq
+            freq: c.dataset.freq,
+            estado: c.dataset.estado
           };
         }),
         pagos: Array.prototype.map.call(payList.querySelectorAll('.pay-card'), function (c) {
@@ -2256,7 +2353,7 @@
       metasList.appendChild(createMetaCard(m.name, m.total));
     });
     (state.movimientos || []).forEach(function (t) {
-      var card = createTxCard(t.tipo, t.categoria, t.nombre, t.nota, t.fecha, t.monto);
+      var card = createTxCard(t.tipo, t.categoria, t.nombre, t.nota, t.fecha, t.monto, t.estado);
       card.dataset.recurrente = t.recurrente || 'false';
       card.dataset.freq = t.freq || 'mensual';
       if (t.recurrente === 'true') card.querySelector('.recur-btn').classList.add('on');
