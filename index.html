@@ -803,7 +803,12 @@
 
       <button type="button" id="planQuincenaBtn" class="plan-btn" hidden></button>
 
-      <div class="card">
+      <div class="opt-row resumen-view-toggle" id="resumenViewToggle">
+        <button type="button" class="opt-pill active" data-view="general" data-i18n="viewGeneral">General</button>
+        <button type="button" class="opt-pill" data-view="tendencias" data-i18n="viewTendencias">Tendencias</button>
+      </div>
+
+      <div class="card resumen-trend-section" hidden>
         <div class="card-head">
           <div class="card-title">
             <svg class="section-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M12 5v15M3.5 10h17"/></svg>
@@ -813,7 +818,7 @@
         <div class="qn-compare" id="qnCompare"></div>
       </div>
 
-      <div class="card">
+      <div class="card resumen-trend-section" hidden>
         <div class="card-head">
           <div class="card-title">
             <svg class="section-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
@@ -1171,6 +1176,7 @@
       gLanguage: 'Idioma', gData: 'Datos', exportData: 'Exportar copia de seguridad', importData: 'Importar copia de seguridad', resetData: 'Borrar todos los datos',
       aboutLine: 'Argent — tu agenda financiera',
       kpiIngresosLbl: 'Ingresos · quincena', kpiGastosLbl: 'Gastos · quincena', kpiBalanceLbl: 'Balance · quincena', kpiAlertasLbl: 'Por vencer / vencidos', plannedLbl: 'Planeado',
+      viewGeneral: 'General', viewTendencias: 'Tendencias',
       hQuincenas: 'Quincena 1 vs. Quincena 2', hAlertas: 'Alertas de pagos', emptyAlerts: 'Todo al día',
       hHistorial: 'Historial mensual', emptyHistorial: 'Aún no hay movimientos',
       hPresupCat: 'Presupuesto por categoría', emptyCatSummary: 'Sin categorías aún',
@@ -1207,6 +1213,7 @@
       gLanguage: 'Language', gData: 'Data', exportData: 'Export backup', importData: 'Import backup', resetData: 'Delete all data',
       aboutLine: 'Argent — your financial companion',
       kpiIngresosLbl: 'Income · pay period', kpiGastosLbl: 'Expenses · pay period', kpiBalanceLbl: 'Balance · pay period', kpiAlertasLbl: 'Due soon / overdue', plannedLbl: 'Planned',
+      viewGeneral: 'General', viewTendencias: 'Trends',
       hQuincenas: 'Period 1 vs. Period 2', hAlertas: 'Payment alerts', emptyAlerts: 'All caught up',
       hHistorial: 'Monthly history', emptyHistorial: 'No transactions yet',
       hPresupCat: 'Budget by category', emptyCatSummary: 'No categories yet',
@@ -1840,6 +1847,15 @@
       '</div>';
     }).join('');
   }
+
+  /* ---------------- Resumen: General / Tendencias (menos scroll por defecto) ---------------- */
+  document.querySelectorAll('#resumenViewToggle .opt-pill').forEach(function (p) {
+    p.addEventListener('click', function () {
+      document.querySelectorAll('#resumenViewToggle .opt-pill').forEach(function (pp) { pp.classList.toggle('active', pp === p); });
+      var showTrends = p.dataset.view === 'tendencias';
+      document.querySelectorAll('.resumen-trend-section').forEach(function (el) { el.hidden = !showTrends; });
+    });
+  });
 
   /* ---------------- Planear quincena: proyecta los movimientos recurrentes a la quincena actual como "planeado" ---------------- */
   function findPlannableItems() {
