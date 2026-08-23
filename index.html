@@ -395,6 +395,8 @@
 
   /* ---- Category cards (Presupuesto) ---- */
   .categories-list, .creditos-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .categories-list:empty, .creditos-list:empty { display: none; }
+  .categories-list:empty + .empty-hint, .creditos-list:empty + .empty-hint { display: block; }
   .category-card, .credito-card { border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; background: var(--bg); }
   .category-card[data-fijo="true"] { border-color: var(--accent-2); }
   .cat-top, .cred-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -406,8 +408,8 @@
     font-size: 0.625rem; font-weight: 600; padding: 2px 8px; color: var(--ink-muted);
   }
   .cat-fijo-btn.on, .cred-fijo-btn.on { background: var(--accent-2-soft); border-color: var(--accent-2); color: var(--ink); }
-  .cat-remove, .cred-remove { background: none; border: none; color: var(--ink-muted); cursor: pointer; font-size: 0.9375rem; line-height: 1; padding: 2px; }
-  .cat-remove:hover, .cred-remove:hover { color: var(--danger); }
+  .cat-remove, .cred-remove, .meta-remove { background: none; border: none; color: var(--ink-muted); cursor: pointer; font-size: 0.9375rem; line-height: 1; padding: 2px; }
+  .cat-remove:hover, .cred-remove:hover, .meta-remove:hover { color: var(--danger); }
   .cat-budget-row, .cred-total-row { display: flex; align-items: center; gap: 5px; margin-top: 9px; font-size: 0.7188rem; color: var(--ink-muted); }
   .cat-budget-lbl { font-weight: 700; font-size: 0.6562rem; }
   .cat-budget-row input, .cred-total-row input {
@@ -895,6 +897,22 @@
           <button type="submit" data-i18n="btnAddCred">Agregar crédito</button>
         </form>
       </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">
+            <svg class="section-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9" fill="currentColor" stroke="none"/></svg>
+            <h2 data-i18n="hMetas">Metas de ahorro</h2>
+          </div>
+        </div>
+        <div class="creditos-list" id="metasList"></div>
+        <p class="empty-hint" data-i18n="emptyMetas">Sin metas</p>
+        <form class="add-form" id="addMetaForm">
+          <input class="grow" type="text" name="metaName" placeholder="Nombre de la meta (ej. Vacaciones)" data-i18n-ph="phMetaName" required>
+          <span class="money-wrap"><span class="money-prefix">$</span><input type="number" name="metaTotal" placeholder="Monto objetivo" data-i18n-ph="phMetaTotal" min="0" step="1000" required style="width:140px"></span>
+          <button type="submit" data-i18n="btnAddMeta">Agregar meta</button>
+        </form>
+      </div>
     </section>
 
     <!-- ================= AGENDA ================= -->
@@ -1116,6 +1134,8 @@
       hCategorias: 'Categorías', emptyCategories: 'Sin categorías',
       hMovimientos: 'Movimientos', emptyMovs: 'Sin movimientos',
       hMisCreditos: 'Mis créditos', emptyCreditos: 'Sin créditos',
+      hMetas: 'Metas de ahorro', emptyMetas: 'Sin metas', phMetaName: 'Nombre de la meta (ej. Vacaciones)', phMetaTotal: 'Monto objetivo', btnAddMeta: 'Agregar meta',
+      metaObjetivoLbl: 'Objetivo', eliminarMeta: 'Eliminar meta', ahorrado: 'Ahorrado', faltante: 'Faltante', metaLograda: '¡Meta lograda! 🎉', pctAhorradoSuffix: '% ahorrado',
       hPagos: 'Pagos', emptyPagos: 'Sin pagos',
       hRecordatorios: 'Recordatorios', emptyEventos: 'Sin recordatorios',
       emptyNotas: 'Sin notas',
@@ -1149,6 +1169,8 @@
       hCategorias: 'Categories', emptyCategories: 'No categories',
       hMovimientos: 'Transactions', emptyMovs: 'No transactions',
       hMisCreditos: 'My credits', emptyCreditos: 'No credits',
+      hMetas: 'Savings goals', emptyMetas: 'No goals', phMetaName: 'Goal name (e.g. Vacation)', phMetaTotal: 'Target amount', btnAddMeta: 'Add goal',
+      metaObjetivoLbl: 'Target', eliminarMeta: 'Delete goal', ahorrado: 'Saved so far', faltante: 'Remaining', metaLograda: 'Goal reached! 🎉', pctAhorradoSuffix: '% saved',
       hPagos: 'Payments', emptyPagos: 'No payments',
       hRecordatorios: 'Reminders', emptyEventos: 'No reminders',
       emptyNotas: 'No notes',
@@ -1184,6 +1206,8 @@
     document.querySelectorAll('.tx-note, .pay-note').forEach(function (el) { el.dataset.placeholder = t('sinNota'); });
     document.querySelectorAll('.cat-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarCategoria')); });
     document.querySelectorAll('.cred-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarCredito')); });
+    document.querySelectorAll('.meta-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarMeta')); });
+    document.querySelectorAll('.meta-total-lbl').forEach(function (el) { el.textContent = t('metaObjetivoLbl'); });
     document.querySelectorAll('.tx-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarMovimiento')); });
     document.querySelectorAll('.pay-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarPago')); });
     document.querySelectorAll('.ev-remove').forEach(function (el) { el.setAttribute('aria-label', t('eliminarRecordatorio')); });
@@ -1318,6 +1342,24 @@
     return card;
   }
 
+  function createMetaCard(name, total) {
+    var card = document.createElement('div');
+    card.className = 'credito-card meta-card';
+    card.innerHTML =
+      '<div class="cred-top">' +
+        '<span class="cred-name meta-name" contenteditable="true"></span>' +
+        '<span class="cred-top-actions">' +
+          '<button type="button" class="meta-remove" aria-label="' + t('eliminarMeta') + '">&times;</button>' +
+        '</span>' +
+      '</div>' +
+      '<div class="cred-total-row"><span class="meta-total-lbl">' + t('metaObjetivoLbl') + '</span> <span class="money-wrap"><span class="money-prefix">$</span><input type="number" class="meta-total-input" min="0" step="1000"></span></div>' +
+      '<div class="cat-bar-track"><div class="cat-bar-fill"></div></div>' +
+      '<div class="cred-stats"></div>';
+    card.querySelector('.meta-name').textContent = name;
+    card.querySelector('.meta-total-input').value = total || 0;
+    return card;
+  }
+
   function recurControlsHTML() {
     return '<button type="button" class="recur-btn">&#8635; ' + t('recurrente') + '</button>' +
       '<span class="recur-controls">' +
@@ -1422,6 +1464,7 @@
   /* ---------------- Add-record handlers (gesture: creates + appends) ---------------- */
   var categoriesList = document.getElementById('categoriesList');
   var creditosList = document.getElementById('creditosList');
+  var metasList = document.getElementById('metasList');
   var txList = document.getElementById('txList');
   var payList = document.getElementById('payList');
   var evList = document.getElementById('evList');
@@ -1454,6 +1497,16 @@
     var name = f.credName.value.trim();
     if (!name) return;
     creditosList.appendChild(createCreditCard(name, Number(f.credTotal.value) || 0, f.credFijo.checked));
+    f.reset();
+    recompute();
+  });
+
+  document.getElementById('addMetaForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target;
+    var name = f.metaName.value.trim();
+    if (!name) return;
+    metasList.appendChild(createMetaCard(name, Number(f.metaTotal.value) || 0));
     f.reset();
     recompute();
   });
@@ -1550,6 +1603,10 @@
     }
   });
 
+  metasList.addEventListener('click', function (e) {
+    if (e.target.closest('.meta-remove')) { e.target.closest('.meta-card').remove(); refreshCategoryOptions(); recompute(); }
+  });
+
   txList.addEventListener('click', function (e) {
     if (e.target.closest('.tx-remove')) { e.target.closest('.tx-card').remove(); recompute(); return; }
     if (e.target.closest('.repeat-btn')) {
@@ -1592,6 +1649,7 @@
   ['input', 'change'].forEach(function (evt) {
     categoriesList.addEventListener(evt, recompute);
     creditosList.addEventListener(evt, recompute);
+    metasList.addEventListener(evt, recompute);
     txList.addEventListener(evt, recompute);
     payList.addEventListener(evt, recompute);
     evList.addEventListener(evt, saveState);
@@ -1603,13 +1661,15 @@
     var names = Array.prototype.map.call(categoriesList.querySelectorAll('.cat-name'), function (n) { return n.textContent.trim(); }).filter(Boolean);
     var credNames = Array.prototype.filter.call(creditosList.querySelectorAll('.credito-card'), function (c) { return !c.classList.contains('is-inactive'); })
       .map(function (c) { return c.querySelector('.cred-name').textContent.trim(); }).filter(Boolean);
+    var metaNames = Array.prototype.map.call(metasList.querySelectorAll('.meta-name'), function (n) { return n.textContent.trim(); }).filter(Boolean);
     var current = txCategorySelect.value;
     var opt = function (n) { return '<option value="' + n.replace(/"/g, '&quot;') + '">' + n + '</option>'; };
     var html = '<option value="Sin categoría">' + t('optSinCategoria') + '</option>';
     if (names.length) html += '<optgroup label="' + t('hCategorias') + '">' + names.map(opt).join('') + '</optgroup>';
     if (credNames.length) html += '<optgroup label="' + t('hMisCreditos') + '">' + credNames.map(opt).join('') + '</optgroup>';
+    if (metaNames.length) html += '<optgroup label="' + t('hMetas') + '">' + metaNames.map(opt).join('') + '</optgroup>';
     txCategorySelect.innerHTML = html;
-    if (names.indexOf(current) !== -1 || credNames.indexOf(current) !== -1) txCategorySelect.value = current;
+    if (names.indexOf(current) !== -1 || credNames.indexOf(current) !== -1 || metaNames.indexOf(current) !== -1) txCategorySelect.value = current;
   }
 
   /* ---------------- Derived rendering (never persisted, safe to re-run) ---------------- */
@@ -1790,6 +1850,25 @@
         '<span>' + t('abonado') + ' <span class="num">' + formatCOP(abonado) + '</span></span>' +
         '<span>' + t('restante') + ' <span class="num">' + formatCOP(restante) + '</span></span>' +
         '<span class="status ' + (pagado ? 'status-success' : 'status-warning') + '">' + statusLabel + '</span>';
+    });
+
+    // ---- metas de ahorro: reutiliza abonoByCredit (gasto acumulado por nombre de categoría) como "ahorrado" ----
+    var metaCards = Array.prototype.slice.call(metasList.querySelectorAll('.meta-card'));
+    metaCards.forEach(function (card) {
+      var name = card.querySelector('.meta-name').textContent.trim();
+      var total = Number(card.querySelector('.meta-total-input').value) || 0;
+      var ahorrado = abonoByCredit[name] || 0;
+      var faltante = Math.max(0, total - ahorrado);
+      var lograda = total > 0 && ahorrado >= total;
+      card.classList.toggle('is-pagado', lograda);
+      var pctMeta = total > 0 ? Math.min(100, Math.round((ahorrado / total) * 100)) : 0;
+      var fillMeta = card.querySelector('.cat-bar-fill');
+      fillMeta.style.width = pctMeta + '%';
+      var metaStatusLabel = lograda ? t('metaLograda') : pctMeta + t('pctAhorradoSuffix');
+      card.querySelector('.cred-stats').innerHTML =
+        '<span>' + t('ahorrado') + ' <span class="num">' + formatCOP(ahorrado) + '</span></span>' +
+        '<span>' + t('faltante') + ' <span class="num">' + formatCOP(faltante) + '</span></span>' +
+        '<span class="status ' + (lograda ? 'status-success' : 'status-warning') + '">' + metaStatusLabel + '</span>';
     });
 
     refreshCategoryOptions();
@@ -2061,6 +2140,12 @@
             fijo: c.dataset.fijo === 'true'
           };
         }),
+        metas: Array.prototype.map.call(metasList.querySelectorAll('.meta-card'), function (c) {
+          return {
+            name: c.querySelector('.meta-name').textContent.trim(),
+            total: c.querySelector('.meta-total-input').value
+          };
+        }),
         movimientos: Array.prototype.map.call(txList.querySelectorAll('.tx-card'), function (c) {
           return {
             tipo: c.dataset.tipo,
@@ -2114,6 +2199,9 @@
     });
     (state.creditos || []).forEach(function (c) {
       creditosList.appendChild(createCreditCard(c.name, c.total, c.fijo));
+    });
+    (state.metas || []).forEach(function (m) {
+      metasList.appendChild(createMetaCard(m.name, m.total));
     });
     (state.movimientos || []).forEach(function (t) {
       var card = createTxCard(t.tipo, t.categoria, t.nombre, t.nota, t.fecha, t.monto);
