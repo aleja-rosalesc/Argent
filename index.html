@@ -244,7 +244,7 @@ const P = {
   exfo:       { name: 'Exfoliante en crema', icon: 'granules', c: '#B9844F', short: 'Skin First', brand: 'Skin First, con microgránulos y ácido salicílico.' },
   serum:      { name: 'Sérum hidratante', icon: 'drop', c: '#A57CF2', short: 'Cyzone Skin First', brand: 'Cyzone Skin First.' },
   fps:        { name: 'Protector solar FPS 50', icon: 'sun', c: '#F2A63A', short: 'Ésika Perfect Block, acabado mate', brand: 'Ésika Perfect Block, acabado mate.' },
-  hidra:      { name: 'Hidratante en gel', icon: 'jar', c: '#7F8FBF', short: 'Libre de aceites', buy: true },
+  hidra:      { name: 'Gel de aloe vera', icon: 'jar', c: '#7F8FBF', short: 'Smilife, con ácido hialurónico', brand: 'Smilife Moisturizing Aloe Vera Gel, sin aceites, con ácido hialurónico. Antes del primer uso, pruébalo detrás de la oreja.' },
   mascarilla: { name: 'Mascarilla de arcilla', icon: 'mask', c: '#8E9F55', short: 'Caolín o bentonita', buy: true },
   labial:     { name: 'Bálsamo labial con FPS', icon: 'lips', c: '#DE5B5B', short: 'FPS 30 o más', buy: true },
   discos:     { name: 'Discos de algodón', icon: 'pad', c: '#8C97B8', buy: true }
@@ -256,13 +256,10 @@ const USES = [
   ['micelar', [['moon', 'Lunes, miércoles y sábado']]],
   ['exfo', [['moon', 'Martes, solo en nariz y mentón']]],
   ['serum', [['sunmoon', 'Todos los días, mañana y noche']]],
+  ['hidra', [['moon', 'Todas las noches, al final']]],
   ['fps', [['sun', 'Todas las mañanas. Con sol, reaplícalo cada 2\u00a0a\u00a03\u00a0horas']]]
 ];
 const BUY = [
-  { k: 'hidra', badge: 'Te falta', label: 'Ya la tengo', wi: 'moon',
-    text: 'Cierra tu rutina de noche. Que sea libre de aceites y no comedogénica, idealmente con niacinamida o ácido hialurónico.',
-    ex: 'Por ejemplo: Neutrogena Hydro Boost Water Gel o CeraVe Loción Facial Hidratante PM.',
-    when: 'Todas las noches, al final.', on: 'Hidratante agregada a todas tus noches.' },
   { k: 'mascarilla', badge: 'Para los puntos negros', label: 'Ya la tengo', wi: 'moon',
     text: 'Absorbe el exceso de grasa y ayuda a que los puntos negros se noten menos. Busca una de caolín o bentonita.',
     when: 'Jueves en la noche, 10 minutos, solo en nariz y mentón.', on: 'Mascarilla agregada a los jueves.' },
